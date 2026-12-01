@@ -1,3 +1,4 @@
+// Modified by HerLine (kool277/cline, branch herline): tests that old_text with insert_line is refused.
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -311,5 +312,53 @@ describe("createEditorExecutor", () => {
 		} finally {
 			await fs.rm(dir, { recursive: true, force: true });
 		}
+	});
+
+	// A model that sends old_text with insert_line means a replacement, or an insertion next to
+	// old_text: which one, the call does not say. Inserting and ignoring old_text duplicated code
+	// in every such call of a HerLine run (28 calls), so the call is refused and changes nothing.
+	it("refuses old_text together with insert_line and leaves the file as it was", async () => {
+		await withTempFile("one\ntwo\nthree", async (filePath, dir) => {
+			const editor = createEditorExecutor();
+
+			await expect(
+				editor(
+					{
+						path: filePath,
+						old_text: "two",
+						new_text: "TWO",
+						insert_line: 2,
+					},
+					dir,
+					context,
+				),
+			).rejects.toThrow(
+				"Both `old_text` and `insert_line` were given, so nothing was changed. To replace text, give `old_text` and `new_text` without `insert_line`. To insert `new_text` before a line, give `insert_line` without `old_text`. Do not re-send this call unchanged.",
+			);
+			await expect(fs.readFile(filePath, "utf-8")).resolves.toBe(
+				"one\ntwo\nthree",
+			);
+		});
+	});
+
+	it("still inserts when old_text is empty next to insert_line", async () => {
+		await withTempFile("one\ntwo", async (filePath, dir) => {
+			const editor = createEditorExecutor();
+
+			await editor(
+				{
+					path: filePath,
+					old_text: "",
+					new_text: "inserted",
+					insert_line: 2,
+				},
+				dir,
+				context,
+			);
+
+			await expect(fs.readFile(filePath, "utf-8")).resolves.toBe(
+				"one\ninserted\ntwo",
+			);
+		});
 	});
 });
