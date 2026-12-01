@@ -1,3 +1,4 @@
+// Modified by HerLine (kool277/cline, branch herline): old_text together with insert_line is refused.
 /**
  * Editor Executor
  *
@@ -235,6 +236,13 @@ export function createEditorExecutor(
 		const filePath = resolveFilePath(cwd, input.path, restrictToCwd);
 
 		if (input.insert_line != null) {
+			// With old_text too, the call does not say whether it replaces or inserts: refuse it
+			// rather than insert and drop old_text, which duplicates what a replacement meant.
+			if (input.old_text != null && input.old_text !== "") {
+				throw new Error(
+					"Both `old_text` and `insert_line` were given, so nothing was changed. To replace text, give `old_text` and `new_text` without `insert_line`. To insert `new_text` before a line, give `insert_line` without `old_text`. Do not re-send this call unchanged.",
+				);
+			}
 			return insertInFile(
 				filePath,
 				input.insert_line, // One-based index
